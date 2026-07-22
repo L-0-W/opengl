@@ -18,12 +18,6 @@ unsigned int indices [] = {
     0, 1, 2,
 };
 
-Core& Core::getInstace()
-{
-    static Core instance;
-    return instance;
-};
-
 
 bool Core::initGLAD()
 {
@@ -31,7 +25,7 @@ bool Core::initGLAD()
     {
         std::println("Failed to initialize GLAD");
         return true;
-    }    
+    }
 
     glEnable(GL_DEPTH_TEST);
     return false;
@@ -44,7 +38,8 @@ void Core::destroy()
 
 void Core::clear()
 {
-    glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+    auto color = this->window.get_color().rgba();
+    glClearColor(color[0], color[1], color[2], color[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -57,7 +52,7 @@ void Core::swap()
 void Core::draw()
 {
 
-    glBindVertexArray(this->VAO);           
+    glBindVertexArray(this->VAO);
     glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_INT, 0);
 }
 
@@ -107,8 +102,8 @@ void Core::processInput()
     float currentFrame = glfwGetTime();
 
     this->deltatime = currentFrame - lastframe;
-    this->lastframe = currentFrame; 
-    
+    this->lastframe = currentFrame;
+
     float cameraSpeed = 5.0f * this->deltatime;
 
     auto targetZ = cameraSpeed * this->camera.cameraFront;
@@ -118,22 +113,32 @@ void Core::processInput()
 
     if(glfwGetKey(this->window.getRawWindow(), GLFW_KEY_W) == GLFW_PRESS)
     {
-        this->camera.cameraPos += glm::vec3(targetZ.x, 0.0f, targetZ.z);    
+        this->camera.cameraPos += glm::vec3(targetZ.x, 0.0f, targetZ.z);
     }
 
     if(glfwGetKey(this->window.getRawWindow(), GLFW_KEY_S) == GLFW_PRESS)
     {
         this->camera.cameraPos -= glm::vec3(targetZ.x, 0.0f, targetZ.z);
     }
-    
+
     if(glfwGetKey(this->window.getRawWindow(), GLFW_KEY_D) == GLFW_PRESS)
         this->camera.cameraPos += glm::normalize(glm::cross(this->camera.cameraFront, this->camera.cameraUp)) * cameraSpeed;
-    
+
     if(glfwGetKey(this->window.getRawWindow(), GLFW_KEY_A) == GLFW_PRESS)
         this->camera.cameraPos -= glm::normalize(glm::cross(this->camera.cameraFront, this->camera.cameraUp)) * cameraSpeed;
 
 
     // MOUSE INPUTS
+}
+
+Core::Core(Window window, Keyboard keyboard, Mouse mouse, Camera camera)
+: window(window), keyboard(keyboard), mouse(mouse), camera(camera)
+{
+    initGLAD();
+
+    configureVertex();
+
+    std::println("CORE CREATED!");
 }
 
 Core::Core()

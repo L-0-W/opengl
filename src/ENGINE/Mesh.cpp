@@ -1,5 +1,6 @@
 #include "./Mesh.hpp"
 #include <array>
+#include <format>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <print>
@@ -7,37 +8,42 @@
 #include <vector>
 #include "../lib/stb_image.cpp"
 #include "ENGINE/Core.hpp"
+#include "ENGINE/Shader.hpp"
 #include "glm/ext/matrix_float4x4.hpp"
 #include "glm/ext/matrix_transform.hpp"
 #include "glm/ext/vector_float3.hpp"
 #include <glm/gtc/type_ptr.hpp>
 
+#ifndef RESOURCE_DIR
+#define RESOURCE_DIR "res/"
+#endif
 
 
+Mesh::Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures, std::shared_ptr<Shader> program)
+:
+vertices(vertices), indices(indices), textures(textures), shaderProgram(program)
+{
+    setupMesh();
+}
 
-Mesh::Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, glm::vec3 pos)
+Mesh::Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures)
+:
+vertices(vertices), indices(indices), textures(textures)
+{
+    const Shader shader{};
+    this->shaderProgram = std::make_shared<Shader>(shader);
+    setupMesh();
+}
+
+
+Mesh::Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, glm::vec3 pos, std::shared_ptr<Shader> program)
 {
     this->vertices = vertices;
     this->indices = indices;
     this->transform = glm::mat4(1.0f);
     this->pos = pos;
 
-    this->cubePositions =
-    {
-        glm::vec3(-0.5f, 0.0f, 1.0f),
-        glm::vec3(-0.5f, 0.0f, -1.0f),
-        glm::vec3(-0.5f, 0.5f, 0.0f),
-        glm::vec3( 1.0f, 1.0f, -1.0f),
-        glm::vec3( 0.5f, -0.5f, 0.5f),
-        glm::vec3(-1.0f, 0.0f, 1.0f),
-    };
-
-    this->lightsPosition =
-    {
-       glm::vec3(-0.5f, 2.0f, 1.0f),
-       glm::vec3(-0.5f, -2.0f, 1.0f),
-       glm::vec3(-2.0f, 0.0f, 1.0f)
-    };
+    this->shaderProgram = program;
 
     setupMesh();
 }
@@ -79,84 +85,61 @@ void Mesh::rotate(float angle, AXIS axis)
 void Mesh::Draw()
 {
 
+    this->shaderProgram.get()->use();
 
-    auto& core = Core::getInstace();
+    unsigned int diffuseNr = 1;
+    unsigned int specularNr = 1;
+    unsigned int emissionNr = 1;
 
-    // --- 1. Bind State ONCE ---
-    core.shader.use(); // Ensure shader is active
+    auto model = glm::mat4(1.0f);
+    model = glm::translate(model, this->pos);
 
-    // Bind textures once since they are shared by all instances in this loop
+    Generic modelValue = model;
+    this->shaderProgram.get()->addUniform(modelValue, "model");
 
     for (int i = 0; i < textures.size(); i++)
     {
         glActiveTexture(GL_TEXTURE0 + i);
+
+        std::string number;
+        std::string name = textures[i].type;
+
+        if(name == "texture_diffuse")
+            number = std::to_string(diffuseNr++);
+        else if(name == "texture_specular")
+            number = std::to_string(specularNr++);
+        else if(name == "texture_emission")
+            number = std::to_string(emissionNr++);
+
+
+        Generic textureId{i};
+        this->shaderProgram.get()->addUniform(textureId, std::format("material.{}{}", name, number));
+
+
         glBindTexture(GL_TEXTURE_2D, textures[i].id);
     }
 
-
+    this->shaderProgram.get()->sendUniform();
     glBindVertexArray(VAO);
-
-
-    //SOL
-    glm::mat4 modelSol = glm::mat4(1.0f);
-    modelSol = glm::translate(modelSol, this->Sol);
-    modelSol = glm::scale(modelSol, glm::vec3(3.5f, 3.5f, 3.5f));
-
-    Generic modelSolValue = modelSol;
-
-    core.lightShader.use();
-    core.lightShader.setUniform(modelSolValue, "model");
     glDrawElements(GL_TRIANGLES, static_cast<unsigned int>(indices.size()), GL_UNSIGNED_INT, 0);
-
-
-    int j = 0;
-    while(j < lightsPosition.size())
-    {
-        glm::mat4 model = glm::mat4(1.0f);
-        model = glm::translate(model, lightsPosition[j]);
-        model = glm::scale(model, glm::vec3(0.2f, 0.2f, 0.2f));
-
-        Generic modelValue = model;
-
-        core.lightShader.use();
-        core.lightShader.setUniform(modelValue, "model");
-
-        if (j == 1)
-        {
-            Generic cubeColor = std::array<float, 3>{1.0f, 0.0f, 0.0f};
-            core.lightShader.addUniform(cubeColor, "lightCubeColor");
-        }
-
-        glDrawElements(GL_TRIANGLES, static_cast<unsigned int>(indices.size()), GL_UNSIGNED_INT, 0);
-        j++;
-    }
-    // --- 2. The Loop (Only update what changes) ---
-    int i = 0;
-    while(i < cubePositions.size())
-    {
-
-        glm::mat4 model = glm::mat4(1.0f);
-        model = glm::translate(model, cubePositions[i]);
-        model = glm::scale(model, glm::vec3(0.5f, 0.5f, 0.5f));
-//        model = glm::rotate(model, glm::radians(40.0f), glm::vec3(1.0f, 0.0f, 1.0f));
-
-        // Use your wrapper to set the uniform
-        Generic modelValue = model;
-        //shader.addUniform(modelValue, "model");
-
-        core.shader.use();
-        core.shader.setUniform(modelValue, "model");
-
-        glDrawElements(GL_TRIANGLES, static_cast<unsigned int>(indices.size()), GL_UNSIGNED_INT, 0);
-        i++;
-    }
-
-    // --- 3. Cleanup ---
-    glBindVertexArray(0);
 }
 
-void Mesh::addTexture(std::string texture_path, std::string type, unsigned int shaderProgram)
+void Mesh::setShaderProgram(std::shared_ptr<Shader> program) {
+    this->shaderProgram = program;
+}
+
+std::shared_ptr<Shader> Mesh::getShaderProgram()  const {
+    return shaderProgram;
+}
+
+void Mesh::addTexture(std::string texture_path, std::string type)
 {
+
+    this->shaderProgram.get()->use();
+
+    texture_path = std::string(RESOURCE_DIR) + texture_path;
+
+
     Texture texture;
 
     glGenTextures(1, &texture.id);
@@ -219,12 +202,11 @@ void Mesh::addTexture(std::string texture_path, std::string type, unsigned int s
     this->textures.push_back(texture);
 
     std::println("{}", textures.size()-1);
-    glUniform1i(glGetUniformLocation(shaderProgram, std::format("texture{}", textures.size()-1).c_str()), textures.size()-1);
 
     stbi_image_free(data);
 }
 
-Mesh Mesh::TRIANGLE(glm::vec3 TRIpos)
+Mesh Mesh::TRIANGLE(glm::vec3 TRIpos, std::shared_ptr<Shader> program)
 {
     std::vector<unsigned int> indices;
 
@@ -288,18 +270,18 @@ Mesh Mesh::TRIANGLE(glm::vec3 TRIpos)
         indices.push_back(offset + 0);
     }
 
-    auto mesh = Mesh(vertices, indices, TRIpos);
+    auto mesh = Mesh(vertices, indices, TRIpos, program);
     return mesh;
 }
 
 void Mesh::setupMesh()
 {
-    glGenVertexArrays(1, &this->VAO);
-    glGenBuffers(1, &this->VBO);
+    glGenVertexArrays(1, &VAO);
+    glGenBuffers(1, &VBO);
 
-    glBindVertexArray(this->VAO);
+    glBindVertexArray(VAO);
 
-    glBindBuffer(GL_ARRAY_BUFFER, this->VBO);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), &vertices[0], GL_STATIC_DRAW);
 
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);

@@ -52,6 +52,6 @@ void Mouse::mouse_callback(GLFWwindow *window, double xpos, double ypos)
     direction.y = sin(glm::radians(pitch));
     direction.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
     
-    auto& core = Core::getInstace();
-    core.camera.cameraFront = glm::normalize(direction);
+    // auto& core = Core::getInstace();
+    // core.camera.cameraFront = glm::normalize(direction);
 }
