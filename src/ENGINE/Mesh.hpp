@@ -3,11 +3,14 @@
 #include "glm/ext/matrix_float4x4.hpp"
 #include "glm/ext/vector_float3.hpp"
 #include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "Shader.hpp"
 
-    enum AXIS {
+
+enum AXIS {
         X,
         Y,
         Z,
@@ -22,6 +25,7 @@
     struct Texture {
         unsigned int id;
         std::string type;
+        std::string path;
     };
 
     class Mesh {
@@ -29,31 +33,35 @@
             std::vector<Vertex> vertices;
             std::vector<unsigned int> indices;
             std::vector<Texture> textures;
+
+
+
             glm::mat4 transform;
             glm::vec3 pos;
+            glm::vec3 color;
 
-            std::array<glm::vec3, 3> lightsPosition;
-            glm::vec3 Sol;
 
-            std::array<glm::vec3, 6> cubePositions;
+            Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, glm::vec3 pos, std::shared_ptr<Shader> program);
+            Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures, std::shared_ptr<Shader> program);
 
-            unsigned int VAO;
+            Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures);
 
-            Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, glm::vec3 pos);
-            static Mesh TRIANGLE(glm::vec3 pos);
+            static Mesh TRIANGLE(glm::vec3 pos, std::shared_ptr<Shader> program);
 
-            void addTexture(std::string texture_path, std::string type, unsigned int shaderProgram);
+            void addTexture(std::string texture_path, std::string type);
 
-            void tranlate();
+//            void tranlate();
             void scale(glm::vec3 scaleVec);
             void rotate(float angle, AXIS axis);
+            void setShaderProgram(std::shared_ptr<Shader> program) ;
+            [[nodiscard]] std::shared_ptr<Shader> getShaderProgram() const;
 
             void Draw();
 
             ~Mesh() = default;
         private:
-            unsigned int VBO;
-            unsigned int EBO;
+            unsigned int VAO, VBO, EBO;
+            std::shared_ptr<Shader> shaderProgram = nullptr;
 
             glm::vec3 axis = glm::vec3(0.0f);
 

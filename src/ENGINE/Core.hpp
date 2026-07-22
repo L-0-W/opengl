@@ -9,11 +9,9 @@
     class Core
     {
         public:
-            static Core& getInstace();
-
-            Core(const Core&) = delete;
+            Core(Window window, Keyboard keyboard, Mouse mouse, Camera camera);
+            Core();
             ~Core() = default;
-            Core& operator=(const Core&) = delete;
 
             void draw();
             void clear();
@@ -24,18 +22,13 @@
             float deltatime, lastframe = 0.0f;
 
             Window window;
-            Shader shader;
-            Shader lightShader;
             Keyboard keyboard;
             Mouse mouse;
             Camera camera;
 
             void configureVertex();
         private:
-            Core();
-
             static bool initGLAD();
-
             static void destroy();
 
             unsigned int VBO;

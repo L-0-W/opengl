@@ -1,0 +1,61 @@
+#include "Engine.hpp"
+
+// 1. COMPONENTS (Apenas struct de dados puros)
+struct Transform {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+};
+
+struct MovementSpeed {
+    float value = 10.0f;
+};
+
+struct CubeMesh {
+    Color color;
+    float size;
+};
+
+// 2. SYSTEMS (Lógica que roda a cada frame)
+void setup_scene(Commands& cmd) {
+    // Spawna o cubo no início da execução (uma única vez!)
+    cmd.spawn()
+       .add(Transform{ 0.0f, 0.0f, 0.0f })
+       .add(CubeMesh{ Color::Red, 1.0f })
+       .add(MovementSpeed{ 25.0f })
+       .add(Shader::from_file("shaders/custom.vert", "shaders/custom.frag"));
+
+    // Spawna a luz
+    cmd.spawn()
+       .add(Transform{ 5.0f, 10.0f, 5.0f })
+       .add(PointLight{ Color::White, 1.0f });
+}
+
+void move_cube_system(Query<Transform, const MovementSpeed>& query, const Input& input, float delta_time) {
+    for (auto [transform, speed] : query) {
+        // Movimento contínuo por frame
+        transform.x += 10.0f * delta_time;
+        transform.y += 10.0f * delta_time;
+        transform.z += 10.0f * delta_time;
+
+        // Entrada do usuário
+        if (input.is_pressed(KeyCode::A)) {
+            transform.z -= speed.value * delta_time;
+        }
+    }
+}
+
+// 3. MAIN (Configuração do App)
+int main() {
+    AppBuilder()
+        .set_window("Minha Engine C++", 1920, 1080, Color)
+
+        // Sistemas de inicialização (rodam 1x)
+        .add_startup_system(setup_scene)
+
+        // Sistemas que rodam todo frame
+        .add_system(move_cube_system)
+
+        // Roda o loop interno do OpenGL, PollEvents, SwapBuffers e render do ECS
+        .run();
+
+    return 0;
+}

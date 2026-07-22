@@ -2,6 +2,7 @@
 #include "glm/ext/matrix_float4x4.hpp"
 #include "glm/gtc/type_ptr.hpp"
 #include <array>
+#include <format>
 #include <fstream>
 #include <glad/glad.h>
 #include <ios>
@@ -11,6 +12,10 @@
 #include <utility>
 #include <variant>
 
+#ifndef RESOURCE_DIR
+#define RESOURCE_DIR "res/"
+#endif
+
 template<typename... TS>
 struct Overloaded : TS... {
     using TS::operator()...;
@@ -19,10 +24,14 @@ struct Overloaded : TS... {
 template<typename... TS>
 Overloaded(TS...) -> Overloaded<TS...>;
 
-Shader::Shader() {}
+Shader::Shader(){}
+
 
 std::pair<std::string, std::string> Shader::loadShadersFile(std::string vertex_path, std::string fragment_path)
 {
+
+    vertex_path = std::string(RESOURCE_DIR) + vertex_path;
+    fragment_path = std::string(RESOURCE_DIR) + fragment_path;
 
     std::ifstream vertex_file(vertex_path, std::ios::binary | std::ios::ate);
     std::ifstream fragment_file(fragment_path, std::ios::binary | std::ios::ate);
@@ -36,7 +45,7 @@ std::pair<std::string, std::string> Shader::loadShadersFile(std::string vertex_p
     if (!fragment_file)
     {
         std::println("NÂO FOI POSSIVEL ABRIR FRAGMENT SHADER");
-        throw std::runtime_error("NÂO FOI POSSIVEL ABRIR FRAGMENT SHADER");    
+        throw std::runtime_error("NÂO FOI POSSIVEL ABRIR FRAGMENT SHADER");
     }
 
 
@@ -73,7 +82,7 @@ void Shader::ourShader(std::string vertex_path, std::string fragment_path)
 
     auto shaders = this->loadShadersFile(vertex_path, fragment_path);
 
-    const char *vertexSource = shaders.first.c_str(); 
+    const char *vertexSource = shaders.first.c_str();
     const char *fragmentSource = shaders.second.c_str();
 
     glShaderSource(vertexShader, 1, &vertexSource, NULL);
@@ -120,7 +129,7 @@ std::string Shader::loadShaderFile(std::string fragment_path)
     if (!fragment_file)
     {
         std::println("NÂO FOI POSSIVEL ABRIR FRAGMENT SHADER");
-        throw std::runtime_error("NÂO FOI POSSIVEL ABRIR FRAGMENT SHADER");    
+        throw std::runtime_error("NÂO FOI POSSIVEL ABRIR FRAGMENT SHADER");
     }
 
 
@@ -144,16 +153,32 @@ void Shader::use()
 {
     glUseProgram(this->shaderProgram);
 
+    // for(auto uniform: this->uniformsIndex)
+    // {
+
+    //     auto name = this->uniformsName[uniform.second];
+    //     auto value = this->uniformsValue[uniform.second];
+
+    //     //std::println("{} - {}", uniform.second, name);
+
+    //     this->setUniform(value, name);
+    // }
+}
+
+void Shader::sendUniform()
+{
+    use();
     for(auto uniform: this->uniforms)
     {
-        this->setUniform(uniform.second, uniform.first);
+        this->setUniform(uniform.second,uniform.first);
     }
+
 }
 
 void Shader::setUniform(Generic value, std::string uniform)
 {
     int vertexLocation = glGetUniformLocation(this->shaderProgram, uniform.c_str());
-   
+
     std::visit(Overloaded(
         [vertexLocation](int i) { glUniform1i(vertexLocation, i); },
         [vertexLocation](float i) { glUniform1f(vertexLocation, i); },
@@ -161,21 +186,12 @@ void Shader::setUniform(Generic value, std::string uniform)
         [vertexLocation] (std::array<float, 4> i) { glUniform4f(vertexLocation, i[0], i[1], i[2], i[3]); },
         [vertexLocation] (std::array<float, 3> i) { glUniform3f(vertexLocation, i[0], i[1], i[2]); },
         [vertexLocation] (glm::mat4 mat4) { glUniformMatrix4fv(vertexLocation, 1, GL_FALSE, glm::value_ptr(mat4)); }
-    ), value); 
+    ), value);
 }
 
 void Shader::addUniform(Generic &value, std::string name)
 {
-
-    if (this->uniforms.find(name) != this->uniforms.end())
-    {
-       
-        this->uniforms[name] = value;
-        return;
-    }
-
-    std::println("NOME: {}", name);
-    this->uniforms.insert({name, value});
+    uniforms[name] = value;
 }
 
 unsigned int Shader::getRawShader()
